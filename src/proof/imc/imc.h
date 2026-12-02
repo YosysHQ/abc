@@ -63,6 +63,11 @@ struct Imc_Par_t_
     int fCheck;            // independently check interpolants and the invariant
     int fVerbose;          // print progress and timing information
     int iFrame;            // output: maximum counterexample frame checked
+    int fForwardFirst;     // favor forward tail search for two thirds of a timed portfolio run
+    int fShortProbe;       // start a timed portfolio with a short backward probe, then favor forward search
+    int fPdrHints;         // pass clauses from a timed forward search to PDR2
+    int fPdrFrames;        // interpolate the PDR frames and strengthen them at each selected cut
+    int fSilent;
 };
 
 ////////////////////////////////////////////////////////////////////////
@@ -77,6 +82,11 @@ extern int  Imc_ManCheckParams( Imc_Par_t * p );
 extern int  Imc_ManPerform( Gia_Man_t * pGia, Imc_Par_t * pPars );
 extern int  Imc_ManPerformWithStop( Gia_Man_t * pGia, Imc_Par_t * pPars,
     int (*pFuncStop)(void *), void * pStopData );
+// Bounded concrete witness search only: mode bit 1 selects structured
+// simulation and bit 2 SAT-guided walking. Returns 1 for a checked CEX,
+// 0 otherwise; never proves safety or changes a caller's proof state.
+extern int  Imc_ManFindCexWithStop( Gia_Man_t * pGia, Imc_Par_t * pPars,
+    abctime Budget, int Mode, int (*pFuncStop)(void *), void * pStopData );
 
 ABC_NAMESPACE_HEADER_END
 

@@ -27,6 +27,7 @@
 #include "proof/imc/imc.h"
 #include "proof/pdr/pdr.h"
 #include "proof/pdr2/pdr2.h"
+#include "proof/pdr/gipsat/gipsat.h"
 #include "bdd/llb/llb.h"
 #include "bdd/bbr/bbr.h"
 #include "base/wln/wln.h"
@@ -1950,7 +1951,7 @@ int Abc_CommandAbc9Int( Abc_Frame_t * pAbc, int argc, char ** argv )
     int c, fSelected = 0;
     Imc_ManSetDefaultParams( pPars );
     Extra_UtilGetoptReset();
-    while ( (c = Extra_UtilGetopt(argc, argv, "TFCBPmbcdiprgsaeulnqzjwoxvh")) != EOF )
+    while ( (c = Extra_UtilGetopt(argc, argv, "TFCBPmbcdiprgsaeulnqzjwoxtykKvh")) != EOF )
     {
         if ( strchr("mbdiprgsaeulqjwox", c) )
             fSelected = 1;
@@ -1998,6 +1999,10 @@ int Abc_CommandAbc9Int( Abc_Frame_t * pAbc, int argc, char ** argv )
         case 'w': pPars->fWeaken ^= 1; break;
         case 'o': pPars->fPredicates ^= 1; break;
         case 'x': pPars->fAbstract ^= 1; break;
+        case 't': pPars->fForwardFirst ^= 1; break;
+        case 'y': pPars->fShortProbe ^= 1; break;
+        case 'k': pPars->fPdrHints ^= 1; break;
+        case 'K': pPars->fPdrFrames ^= 1; break;
         case 'v': pPars->fVerbose ^= 1; break;
         default: goto usage;
         }
@@ -2024,7 +2029,7 @@ int Abc_CommandAbc9Int( Abc_Frame_t * pAbc, int argc, char ** argv )
     return 0;
 
 usage:
-    Abc_Print( -2, "usage: &int [-TFCB <num>] [-Pmbcdiprgsaeulnqzjwoxvh]\n" );
+    Abc_Print( -2, "usage: &int [-TFCB <num>] [-PmbcdiprgsaeulnqzjwoxtykKvh]\n" );
     Abc_Print( -2, "\t           interpolation-based model checking of one safety property\n" );
     Abc_Print( -2, "\t           inspired by Niklas Een's ,imc implementation in ZZ/Bip\n" );
     Abc_Print( -2, "\t-T <num> : total runtime limit in seconds (0 = unlimited) [default = %d]\n", pPars->nTimeOut );
@@ -2032,6 +2037,10 @@ usage:
     Abc_Print( -2, "\t-C <num> : conflicts per image/induction/check query (0 = unlimited) [default = %d]\n", pPars->nConfLimit );
     Abc_Print( -2, "\t-B <num> : total live BDD node limit (0 = disabled) [default = %d]\n", pPars->nBddMax );
     Abc_Print( -2, "\t-P       : toggle automatic schedule (engine options/nonzero -FCB disable it) [default = %s]\n", pPars->fPortfolio ? "yes" : "no" );
+    Abc_Print( -2, "\t-t       : toggle forward-first tail search during the first two thirds of a timed automatic run [default = %s]\n", pPars->fForwardFirst ? "yes" : "no" );
+    Abc_Print( -2, "\t-y       : toggle a short backward probe followed by forward-first search in a timed automatic run [default = %s]\n", pPars->fShortProbe ? "yes" : "no" );
+    Abc_Print( -2, "\t-k       : toggle a timed forward probe followed by PDR2 with interpolant-derived clauses [default = %s]\n", pPars->fPdrHints ? "yes" : "no" );
+    Abc_Print( -2, "\t-K       : toggle a timed forward probe and PDR2 with repeated frame interpolation [default = %s]\n", pPars->fPdrFrames ? "yes" : "no" );
     Abc_Print( -2, "\t-m       : toggle using MiniSat instead of CaDiCaL [default = %s]\n", pPars->fUseMiniSat ? "yes" : "no" );
     Abc_Print( -2, "\t-b       : toggle backward interpolation [default = %s]\n", pPars->fBackward ? "yes" : "no" );
     Abc_Print( -2, "\t-c       : toggle independent interpolant and invariant checks [default = %s]\n", pPars->fCheck ? "yes" : "no" );
@@ -2391,9 +2400,37 @@ usage:
     return 1;
 }
 
+#define ABC_PDR2_NUM_SWITCHES "FTSXYANZQDERCPMGKUJHB"
+
 /**Function*************************************************************
 
-  Synopsis    []
+  Synopsis    [Reads one PDR2 switch and its argument, if present.]
+
+  Description [A bare O toggles obligation retention. A value following
+  O selects a per-call solver setting.]
+
+  SideEffects []
+
+  SeeAlso     []
+
+***********************************************************************/
+static int Abc_Pdr2ReadSwitch( int argc, char ** argv, char ** ppArg )
+{
+    int c = Extra_UtilGetopt( argc, argv, ABC_PDR2_NUM_SWITCHES "LIcgopluktedrbxjsOWVmfqianvywzh" );
+    *ppArg = NULL;
+    if ( c != EOF && globalUtilOptind < argc )
+    {
+        char * pNext = argv[globalUtilOptind];
+        if ( strchr(ABC_PDR2_NUM_SWITCHES "LI", c) ||
+             (c == 'O' && (pNext[0] != '-' || (pNext[1] >= '0' && pNext[1] <= '9'))) )
+            *ppArg = argv[globalUtilOptind++];
+    }
+    return c;
+}
+
+/**Function*************************************************************
+
+  Synopsis    [Runs PDR2 with the current call's numeric settings.]
 
   Description []
 
@@ -2402,256 +2439,152 @@ usage:
   SeeAlso     []
 
 ***********************************************************************/
-int Abc_CommandPdr2( Abc_Frame_t * pAbc, int argc, char ** argv )
+static int Abc_CommandPdr2Run( Abc_Frame_t * pAbc, int argc, char ** argv, const Gip_Options_t * pOptions )
 {
     extern int Abc_NtkDarPdr2( Abc_Ntk_t * pNtk, Pdr2_Par_t * pPars );
     Pdr2_Par_t Pars, * pPars = &Pars;
     Abc_Ntk_t * pNtk = Abc_FrameReadNtk(pAbc), * pNtkUsed, * pNtkFlop = NULL;
     char * pLogFileName = NULL;
-    int c;
+    long Value = 0;
+    char * pArg, * pEnd;
+    int c, fDirect = 0, Schedule = -1;
     Pdr2_ManSetDefaultParams( pPars );
+    pPars->pOptions = pOptions;
     Extra_UtilGetoptReset();
-    while ( ( c = Extra_UtilGetopt( argc, argv, "FTSXYANZQDERCPMGKUJHLIcgopluktedrbxjsOBWVmfqianvywzh" ) ) != EOF )
+    while ( (c = Abc_Pdr2ReadSwitch( argc, argv, &pArg )) != EOF )
     {
+        if ( c == 'O' && pArg )
+            continue;
+        if ( strchr(ABC_PDR2_NUM_SWITCHES, c) )
+        {
+            if ( pArg == NULL )
+            {
+                Abc_Print( -1, "Command line switch \"-%c\" should be followed by an integer.\n", c );
+                goto usage;
+            }
+            errno = 0;
+            Value = strtol( pArg, &pEnd, 10 );
+            if ( errno == ERANGE || pEnd == pArg || *pEnd || Value < INT_MIN || Value > INT_MAX )
+                goto usage;
+        }
+        if ( !strchr("BSTLIyvwzh", c) ) fDirect = 1;
         switch ( c )
         {
         case 'F':
-            if ( globalUtilOptind >= argc )
-            {
-                Abc_Print( -1, "Command line switch \"-F\" should be followed by an integer.\n" );
-                goto usage;
-            }
-            pPars->nFrameMax = atoi(argv[globalUtilOptind]);
-            globalUtilOptind++;
+            pPars->nFrameMax = (int)Value;
             if ( pPars->nFrameMax < 0 )
                 goto usage;
             break;
         case 'T':
-            if ( globalUtilOptind >= argc )
-            {
-                Abc_Print( -1, "Command line switch \"-T\" should be followed by an integer.\n" );
-                goto usage;
-            }
-            pPars->nTimeOut = atoi(argv[globalUtilOptind]);
-            globalUtilOptind++;
+            pPars->nTimeOut = (int)Value;
             if ( pPars->nTimeOut < 0 )
                 goto usage;
             break;
         case 'S':
-            if ( globalUtilOptind >= argc )
-            {
-                Abc_Print( -1, "Command line switch \"-S\" should be followed by an integer.\n" );
-                goto usage;
-            }
-            pPars->nRandomSeed = atoi(argv[globalUtilOptind]);
-            globalUtilOptind++;
+            pPars->nRandomSeed = (int)Value;
             if ( pPars->nRandomSeed < 0 )
                 goto usage;
             break;
         case 'X':
-            if ( globalUtilOptind >= argc )
-            {
-                Abc_Print( -1, "Command line switch \"-X\" should be followed by an integer.\n" );
-                goto usage;
-            }
-            pPars->nCtgMax = atoi(argv[globalUtilOptind]);
-            globalUtilOptind++;
+            pPars->nCtgMax = (int)Value;
             if ( pPars->nCtgMax < 0 )
                 goto usage;
             break;
         case 'Y':
-            if ( globalUtilOptind >= argc )
-            {
-                Abc_Print( -1, "Command line switch \"-Y\" should be followed by an integer.\n" );
-                goto usage;
-            }
-            pPars->nCtgLimit = atoi(argv[globalUtilOptind]);
-            globalUtilOptind++;
+            pPars->nCtgLimit = (int)Value;
             if ( pPars->nCtgLimit < 0 )
                 goto usage;
             break;
         case 'A':
-            if ( globalUtilOptind >= argc )
-            {
-                Abc_Print( -1, "Command line switch \"-A\" should be followed by an integer.\n" );
-                goto usage;
-            }
-            pPars->nAbsStart = atoi(argv[globalUtilOptind]);
-            globalUtilOptind++;
+            pPars->nAbsStart = (int)Value;
             if ( pPars->nAbsStart < 0 )
                 goto usage;
             break;
         case 'N':
-            if ( globalUtilOptind >= argc )
-            {
-                Abc_Print( -1, "Command line switch \"-N\" should be followed by an integer.\n" );
-                goto usage;
-            }
-            pPars->nLiftIters = atoi(argv[globalUtilOptind]);
-            globalUtilOptind++;
+            pPars->nLiftIters = (int)Value;
             if ( pPars->nLiftIters < -1 )
                 goto usage;
             break;
         case 'Z':
-            if ( globalUtilOptind >= argc )
-            {
-                Abc_Print( -1, "Command line switch \"-Z\" should be followed by an integer.\n" );
-                goto usage;
-            }
-            pPars->nDynLimitMax = atoi(argv[globalUtilOptind]);
-            globalUtilOptind++;
+            pPars->nDynLimitMax = (int)Value;
             if ( pPars->nDynLimitMax < 0 )
                 goto usage;
             break;
         case 'Q':
-            if ( globalUtilOptind >= argc )
-            {
-                Abc_Print( -1, "Command line switch \"-Q\" should be followed by an integer.\n" );
-                goto usage;
-            }
-            pPars->nDynAct = atoi(argv[globalUtilOptind]);
-            globalUtilOptind++;
+            pPars->nDynAct = (int)Value;
             if ( pPars->nDynAct < 0 )
                 goto usage;
             break;
         case 'D':
-            if ( globalUtilOptind >= argc )
-            {
-                Abc_Print( -1, "Command line switch \"-D\" should be followed by an integer.\n" );
-                goto usage;
-            }
-            pPars->nDynTime = atoi(argv[globalUtilOptind]);
-            globalUtilOptind++;
+            pPars->nDynTime = (int)Value;
             if ( pPars->nDynTime < 0 )
                 goto usage;
             break;
         case 'E':
-            if ( globalUtilOptind >= argc )
-            {
-                Abc_Print( -1, "Command line switch \"-E\" should be followed by an integer.\n" );
-                goto usage;
-            }
-            pPars->nDynExplode = atoi(argv[globalUtilOptind]);
-            globalUtilOptind++;
+            pPars->nDynExplode = (int)Value;
             if ( pPars->nDynExplode < 0 )
                 goto usage;
             break;
         case 'R':
-            if ( globalUtilOptind >= argc )
-            {
-                Abc_Print( -1, "Command line switch \"-R\" should be followed by an integer.\n" );
-                goto usage;
-            }
-            pPars->nLevelRestart = atoi(argv[globalUtilOptind]);
-            globalUtilOptind++;
+            pPars->nLevelRestart = (int)Value;
             if ( pPars->nLevelRestart < 0 )
                 goto usage;
             break;
         case 'C':
-            if ( globalUtilOptind >= argc )
-            {
-                Abc_Print( -1, "Command line switch \"-C\" should be followed by an integer.\n" );
-                goto usage;
-            }
-            pPars->nCtgTime = atoi(argv[globalUtilOptind]);
-            globalUtilOptind++;
+            pPars->nCtgTime = (int)Value;
             if ( pPars->nCtgTime < 0 )
                 goto usage;
             break;
         case 'P':
-            if ( globalUtilOptind >= argc )
-            {
-                Abc_Print( -1, "Command line switch \"-P\" should be followed by an integer.\n" );
-                goto usage;
-            }
-            pPars->nPreprocTime = atoi(argv[globalUtilOptind]);
-            globalUtilOptind++;
+            pPars->nPreprocTime = (int)Value;
             if ( pPars->nPreprocTime < 0 )
                 goto usage;
             break;
         case 'M':
-            if ( globalUtilOptind >= argc )
-            {
-                Abc_Print( -1, "Command line switch \"-M\" should be followed by an integer.\n" );
-                goto usage;
-            }
-            pPars->nAbsTime = atoi(argv[globalUtilOptind]);
-            globalUtilOptind++;
+            pPars->nAbsTime = (int)Value;
             if ( pPars->nAbsTime < 0 )
                 goto usage;
             break;
         case 'G':
-            if ( globalUtilOptind >= argc )
-            {
-                Abc_Print( -1, "Command line switch \"-G\" should be followed by an integer.\n" );
-                goto usage;
-            }
-            pPars->nAbsRefineMode = atoi(argv[globalUtilOptind]);
-            globalUtilOptind++;
+            pPars->nAbsRefineMode = (int)Value;
             if ( pPars->nAbsRefineMode < 0 || pPars->nAbsRefineMode > 3 )
                 goto usage;
             break;
         case 'K':
-            if ( globalUtilOptind >= argc )
-            {
-                Abc_Print( -1, "Command line switch \"-K\" should be followed by an integer.\n" );
-                goto usage;
-            }
-            pPars->nQueueOrder = atoi(argv[globalUtilOptind]);
-            globalUtilOptind++;
+            pPars->nQueueOrder = (int)Value;
             if ( pPars->nQueueOrder < 0 || pPars->nQueueOrder > 3 )
                 goto usage;
             break;
         case 'U':
-            if ( globalUtilOptind >= argc )
-            {
-                Abc_Print( -1, "Command line switch \"-U\" should be followed by an integer.\n" );
-                goto usage;
-            }
-            pPars->nLiftSim = atoi(argv[globalUtilOptind]);
-            globalUtilOptind++;
+            pPars->nLiftSim = (int)Value;
             if ( pPars->nLiftSim < 0 || pPars->nLiftSim > 2 )
                 goto usage;
             break;
         case 'J':
-            if ( globalUtilOptind >= argc )
-            {
-                Abc_Print( -1, "Command line switch \"-J\" should be followed by an integer.\n" );
-                goto usage;
-            }
-            pPars->nLiftSimOrder = atoi(argv[globalUtilOptind]);
-            globalUtilOptind++;
+            pPars->nLiftSimOrder = (int)Value;
             if ( pPars->nLiftSimOrder < 0 || pPars->nLiftSimOrder > 2 )
                 goto usage;
             break;
         case 'H':
-            if ( globalUtilOptind >= argc )
-            {
-                Abc_Print( -1, "Command line switch \"-H\" should be followed by an integer.\n" );
-                goto usage;
-            }
-            pPars->nMicMode = atoi(argv[globalUtilOptind]);
-            globalUtilOptind++;
+            pPars->nMicMode = (int)Value;
             if ( pPars->nMicMode < 0 || pPars->nMicMode > 1 )
                 goto usage;
             break;
         case 'L':
-            if ( globalUtilOptind >= argc )
+            if ( pArg == NULL )
             {
                 Abc_Print( -1, "Command line switch \"-L\" should be followed by a file name.\n" );
                 goto usage;
             }
-            pLogFileName = argv[globalUtilOptind];
-            globalUtilOptind++;
+            pLogFileName = pArg;
             break;
         case 'I':
-            if ( globalUtilOptind >= argc )
+            if ( pArg == NULL )
             {
                 Abc_Print( -1, "Command line switch \"-I\" should be followed by a file name.\n" );
                 goto usage;
             }
-            pPars->pInvFileName = argv[globalUtilOptind];
-            globalUtilOptind++;
+            pPars->pInvFileName = pArg;
             break;
         case 'c':
             pPars->fCtg ^= 1;
@@ -2717,15 +2650,9 @@ int Abc_CommandPdr2( Abc_Frame_t * pAbc, int argc, char ** argv )
             pPars->fKeepObl ^= 1;
             break;
         case 'B':
-            if ( globalUtilOptind >= argc )
-            {
-                Abc_Print( -1, "Command line switch \"-B\" should be followed by an integer.\n" );
-                goto usage;
-            }
-            pPars->nAbsRuns = atoi(argv[globalUtilOptind]);
-            globalUtilOptind++;
-            if ( pPars->nAbsRuns < 0 || pPars->nAbsRuns > 2 )
-                goto usage;
+            if ( Value < 0 || Value > PDR2_SCHED_CHECKED ) goto usage;
+            Schedule = (int)Value;
+            if ( Schedule < PDR2_SCHED_BASE ) pPars->nAbsRuns = Schedule;
             break;
         case 'W':
             pPars->fInfPromote ^= 1;
@@ -2753,6 +2680,16 @@ int Abc_CommandPdr2( Abc_Frame_t * pAbc, int argc, char ** argv )
             goto usage;
         }
     }
+    if ( fDirect && (Schedule == PDR2_SCHED_BASE || Schedule == PDR2_SCHED_TUNED || Schedule == PDR2_SCHED_CHECKED) )
+    {
+        Abc_Print( -1, "Choose -B 0, 1, 2 or 5 with explicit PDR search options.\n" );
+        goto usage;
+    }
+    if ( Schedule == PDR2_SCHED_CHECKED ) pPars->fVerify = pPars->fVerifyComplete = 1;
+    if ( Schedule >= PDR2_SCHED_BASE ) pPars->iSchedule = Schedule;
+    else if ( Schedule >= 0 || fDirect ) pPars->iSchedule = PDR2_SCHED_DIRECT;
+    if ( globalUtilOptind != argc )
+        goto usage;
     // with the abstraction, relative induction in the blocking query is on by default (-i then turns it off)
     if ( pPars->fUseAbs )
         pPars->fBlockInduct ^= 1;
@@ -2795,10 +2732,12 @@ int Abc_CommandPdr2( Abc_Frame_t * pAbc, int argc, char ** argv )
     return 0;
 
 usage:
-    Abc_Print( -2, "usage: pdr2 [-FTSXYANZQDERCPMGKUJHB <num>] [-LI <file>] [-cgopluktedrbxjsOWVmfqianvywzh]\n" );
+    Abc_Print( -2, "usage: pdr2 [-" ABC_PDR2_NUM_SWITCHES " <num>] [-LI <file>] [-O <num|NAME=value>] "
+                   "[-cgopluktedrbxjsOWVmfqianvywzh]\n" );
     Abc_Print( -2, "\t         model checking using property directed reachability (aka IC3)\n" );
     Abc_Print( -2, "\t         with SAT-core lifting, CTG generalization, and the GipSAT solver\n" );
-    Abc_Print( -2, "\t         (the algorithm follows rIC3 by Yuheng Su, https://github.com/gipsyh/rIC3)\n" );
+    Abc_Print( -2, "\t         The algorithm follows rIC3 by Yuheng Su, https://github.com/gipsyh/rIC3\n" );
+    Abc_Print( -2, "\t         Refinement (-G 2) and generalization (-H 1) follow Niklas Een's ,treb command in ZZ/Bip\n" );
     Abc_Print( -2, "\t-F num : limit on timeframes explored to stop computation [default = %d]\n",           pPars->nFrameMax );
     Abc_Print( -2, "\t-T num : runtime limit, in seconds (0 = no limit) [default = %d]\n",                   pPars->nTimeOut );
     Abc_Print( -2, "\t-S num : random seed [default = %d]\n",                                                pPars->nRandomSeed );
@@ -2808,17 +2747,17 @@ usage:
     Abc_Print( -2, "\t-N num : max number of lifting iterations (0 = until no change, -1 = no SAT lifting) [default = %d]\n",   pPars->nLiftIters );
     Abc_Print( -2, "\t-Z num : cap on the CTG blocking effort in dynamic mode [default = %d]\n",            pPars->nDynLimitMax );
     Abc_Print( -2, "\t-Q num : obligation activity threshold for CTG in dynamic mode [default = %d]\n",     pPars->nDynAct );
-    Abc_Print( -2, "\t-D num : first budget of the dynamic phases, in nominal seconds (12 M solver propagations each); phases alternate and double (0 = dynamic only; the plain dynamic run needs PDR2_DYNRUN=1) [default = %d]\n", pPars->nDynTime );
+    Abc_Print( -2, "\t-D num : first dynamic slice in -C units (doubles, 0=dynamic only, -O DYNRUN=1 for plain runs) [default = %d]\n", pPars->nDynTime );
     Abc_Print( -2, "\t-C num : first budget of the CTG phases, in nominal seconds (12 M solver propagations each) [default = %d]\n", pPars->nCtgTime );
-    Abc_Print( -2, "\t-E num : end a dynamic phase when a level handles this many obligations (and 3x the previous max; 0 = never) [default = %d]\n", pPars->nDynExplode );
-    Abc_Print( -2, "\t-R num : restart the obligation queue when a level has used this many millions of solver propagations (the budget doubles; 0 = never) [default = %d]\n", pPars->nLevelRestart );
+    Abc_Print( -2, "\t-E num : end dynamic phase if obligations at a level exceed num and 3x the prior peak (0=off) [default = %d]\n", pPars->nDynExplode );
+    Abc_Print( -2, "\t-R num : obligation queue restart budget per level in millions of propagations (doubles, 0=off) [default = %d]\n", pPars->nLevelRestart );
     Abc_Print( -2, "\t-P num : time limit (sec) of the scorr preprocessing (with -q) [default = %d]\n", pPars->nPreprocTime );
-    Abc_Print( -2, "\t-M num : first budget of the abstraction runs (with -t, -B, -V), in nominal seconds (12 M solver propagations each) [default = %d]\n", pPars->nAbsTime );
-    Abc_Print( -2, "\t-G num : refinement variant: 0 = recorded pseudo-inputs, 1 = all outside flops fixed, 2 = treb's loop, 3 = 2 + intermediate frames [default = %d]\n", pPars->nAbsRefineMode );
-    Abc_Print( -2, "\t-K num : obligation order in a frame: 0 = deepest chain first, 1 = shortest cube first, 2 = most recently queued first, 3 = shortest, then most recently queued [default = %d]\n", pPars->nQueueOrder );
-    Abc_Print( -2, "\t-U num : weaken predecessors by justification and ternary simulation: 0 = no, 1 = before the SAT core, 2 = instead of it [default = %d]\n", pPars->nLiftSim );
+    Abc_Print( -2, "\t-M num : first abstraction budget with -t, -B, or -V (12M propagations per unit) [default = %d]\n", pPars->nAbsTime );
+    Abc_Print( -2, "\t-G num : refine (0=recorded pseudo-inputs, 1=all outside flops, 2=treb, 3=treb + intermediate frames) [default = %d]\n", pPars->nAbsRefineMode );
+    Abc_Print( -2, "\t-K num : order per frame (0=deepest chain, 1=shortest cube, 2=last queued, 3=shortest then last queued) [default = %d]\n", pPars->nQueueOrder );
+    Abc_Print( -2, "\t-U num : justify and weaken predecessors by ternary simulation (0=off, 1=before SAT core, 2=instead) [default = %d]\n", pPars->nLiftSim );
     Abc_Print( -2, "\t-J num : order of the removal trials: 0 = highest activity first, 1 = lowest first, 2 = by flop index [default = %d]\n", pPars->nLiftSimOrder );
-    Abc_Print( -2, "\t-H num : generalization: 0 = MIC with down/CTG (rIC3), 1 = two-orbit literal removal with core shrinking (treb) [default = %d]\n", pPars->nMicMode );
+    Abc_Print( -2, "\t-H num : generalize (0=rIC3 MIC with down/CTG, 1=treb two-orbit literal removal with core shrinking) [default = %d]\n", pPars->nMicMode );
     Abc_Print( -2, "\t-L file: the log file name [default = %s]\n",                                          pLogFileName ? pLogFileName : "no logging" );
     Abc_Print( -2, "\t-I file: the invariant file name; the design is written as <name>_design.aig [default = %s]\n", pPars->pInvFileName ? pPars->pInvFileName : "inv.pla" );
     Abc_Print( -2, "\t-c     : toggle generalization with counterexamples to generalization [default = %s]\n", pPars->fCtg? "yes": "no" );
@@ -2835,14 +2774,25 @@ usage:
     Abc_Print( -2, "\t-x     : toggle refining by ternary-simulation minimization [default = %s]\n",      pPars->fAbsRefineXsim? "yes": "no" );
     Abc_Print( -2, "\t-j     : toggle minimum CTG effort for top-level obligations [default = %s]\n",       pPars->fTopCtg? "yes": "no" );
     Abc_Print( -2, "\t-s     : toggle the semantic containment check of obligations [default = %s]\n",     pPars->fSemContain? "yes": "no" );
-    Abc_Print( -2, "\t-f     : toggle starting with a dynamic phase instead of a CTG phase (with -t or PDR2_DYNRUN=1) [default = %s]\n", pPars->fDynFirst? "yes": "no" );
+    Abc_Print( -2, "\t-f     : toggle starting with a dynamic phase instead of a CTG phase (with -t or -O DYNRUN=1) [default = %s]\n", pPars->fDynFirst? "yes": "no" );
     Abc_Print( -2, "\t-q     : toggle simplifying the design with signal correspondence (scorr) first [default = %s]\n", pPars->fPreproc? "yes": "no" );
     Abc_Print( -2, "\t-i     : toggle assuming the negation of the cube in the blocking query [default = %s; yes with -t]\n", pPars->fBlockInduct? "yes": "no" );
     Abc_Print( -2, "\t-a     : toggle treb's obligation order (shortest cube first) instead of deepest chain first [default = %s]\n", pPars->nQueueOrder? "yes": "no" );
-    Abc_Print( -2, "\t-n     : toggle passing invariant lemmas between runs 0 and 1 (with -t or PDR2_DYNRUN=1) [default = %s]\n", pPars->fShareInf? "yes": "no" );
+    Abc_Print( -2, "\t-n     : toggle passing invariant lemmas between runs 0 and 1 (with -t or -O DYNRUN=1) [default = %s]\n", pPars->fShareInf? "yes": "no" );
     Abc_Print( -2, "\t-m     : toggle generalizing the lemmas that block CTGs [default = %s]\n", pPars->fCtgMic? "yes": "no" );
     Abc_Print( -2, "\t-O     : toggle keeping obligations pushed beyond the last frame [default = %s]\n",   pPars->fKeepObl? "yes": "no" );
-    Abc_Print( -2, "\t-B num : abstraction runs added to the alternating schedule (0 = none, 1 = dynamic, 2 = also CTG generalization) [default = %d]\n", pPars->nAbsRuns );
+    Abc_Print( -2, "\t-O num : JFTR conflict budget per eligible SAT query (0 disables JFTR) [default = schedule]\n" );
+    Abc_Print( -2, "\t         -B 4 uses 8, or 0 when the plan opens with abstraction or dynamic abstraction\n" );
+    Abc_Print( -2, "\t         Justification-frontier search (JFTR) was contributed by Wei-Hsu (Wish) Chen\n" );
+    Abc_Print( -2, "\t-O NAME=value : override a numeric setting for this call (repeatable)\n" );
+    Abc_Print( -2, "\t         WATCH_PACK 0..1, WATCH_AHEAD 0..32, DROP_HISTORY 0..4, DIRECT_PROBE 0..60 sec\n" );
+    Abc_Print( -2, "\t         BMC (seconds), TIMEGEN 0..2, DYNRUN, COMPACT, LAZYCNF, CTGLOCAL, CTP 0..8,\n" );
+    Abc_Print( -2, "\t         WARM, SPARSELIFT, PREFIX 0..256, MICFAIL 0..32, WALLSLICES, SHARED 0..4,\n" );
+    Abc_Print( -2, "\t         REACH 0..256, LCORR (unmarked switches accept 0 or 1), JFTR_CONFS (same as -O num),\n" );
+    Abc_Print( -2, "\t         JFTR_SCOPE 0..63 (query mask, default 63), JFTR_CHECK 0..1 (check early SAT, default 0)\n" );
+    Abc_Print( -2, "\t-B num : schedule (0..2 = direct with as many abstraction runs, 3 = original structural,\n" );
+    Abc_Print( -2, "\t         4 = tuned structural, 5 = tuned direct, 6 = checked PDR policy) [default = %d]\n", PDR2_SCHED_TUNED );
+    Abc_Print( -2, "\t         Explicit search options select the direct schedule. -T and -S apply to all schedules.\n" );
     Abc_Print( -2, "\t-W     : toggle moving new lemmas to frame infinity when inductive relative to it [default = %s]\n", pPars->fInfPromote? "yes": "no" );
     Abc_Print( -2, "\t-V     : toggle running CTG generalization with the weakening by simulation as another alternating run [default = %s]\n", pPars->fSimRun? "yes": "no" );
     Abc_Print( -2, "\t-y     : toggle verifying the inductive invariant [default = %s]\n",                    pPars->fVerify? "yes": "no" );
@@ -2851,11 +2801,79 @@ usage:
     Abc_Print( -2, "\t-w     : toggle printing very verbose information [default = %s]\n",                   pPars->fVeryVerbose? "yes": "no" );
     Abc_Print( -2, "\t-z     : toggle silent solver execution [default = %s]\n",                           pPars->fSilent? "yes": "no" );
     Abc_Print( -2, "\t-h     : print the command usage\n");
-    Abc_Print( -2, "\t         environment: PDR2_BMC=<sec> time limit of the BMC stage after the first slice (0 = none) [default = %d],\n", pPars->nBmcTime );
-    Abc_Print( -2, "\t         PDR2_TIMEGEN=0|1|2 time generalization (off, frame infinity only, also frame jumps) [default = %d],\n", pPars->fTimeGen );
-    Abc_Print( -2, "\t         PDR2_DYNRUN=0|1 the plain run with dynamic generalization in the alternating schedule [default = %d]\n", pPars->fDynRun );
     return 1;
 }
+
+/**Function*************************************************************
+
+  Synopsis    [Applies per-call overrides before initializing PDR2.]
+
+  Description []
+
+  SideEffects []
+
+  SeeAlso     []
+
+***********************************************************************/
+static int Abc_CommandPdr2( Abc_Frame_t * pAbc, int argc, char ** argv )
+{
+    static const struct { const char * pKey; int Max; } Settings[] = {
+        { "PDR2_WATCH_PACK", 1 }, { "PDR2_WATCH_AHEAD", 32 }, { "PDR2_DROP_HISTORY", 4 },
+        { "PDR2_DIRECT_PROBE", 60 }, { "PDR2_BMC", INT_MAX }, { "PDR2_TIMEGEN", 2 },
+        { "PDR2_DYNRUN", 1 }, { "PDR2_COMPACT", 1 }, { "PDR2_LAZYCNF", 1 },
+        { "PDR2_CTGLOCAL", 1 }, { "PDR2_CTP", 8 }, { "PDR2_WARM", 1 }, { "PDR2_SPARSELIFT", 1 },
+        { "PDR2_PREFIX", 256 }, { "PDR2_MICFAIL", 32 }, { "PDR2_WALLSLICES", 1 },
+        { "PDR2_SHARED", 4 }, { "PDR2_REACH", 256 }, { "PDR2_LCORR", 1 }, { "PDR2_JFTR_CONFS", INT_MAX },
+        { "PDR2_JFTR_SCOPE", 63 }, { "PDR2_JFTR_CHECK", 1 } };
+    enum { nSettings = sizeof(Settings) / sizeof(Settings[0]) };
+    const char * pKeys[nSettings], * pValues[nSettings], * pName, * pValue, * pEqual;
+    size_t nName;
+    char * pArg, * pEnd;
+    long Value;
+    int i, k, j, c, Ret;
+    Gip_Options_t Options;
+    for ( i = 1; i < argc; i++ )
+        if ( argv[i][0] == '-' && strchr(argv[i] + 1, 'O') ) break;
+    if ( i == argc )
+        return Abc_CommandPdr2Run( pAbc, argc, argv, NULL );
+    memset( &Options, 0, sizeof(Options) );
+    Options.pKeys = pKeys;
+    Options.pValues = pValues;
+    Extra_UtilGetoptReset();
+    while ( (c = Abc_Pdr2ReadSwitch( argc, argv, &pArg )) != EOF )
+    {
+        if ( c == '?' )
+            return 1;
+        if ( c != 'O' || pArg == NULL )
+            continue;
+        pEqual = strchr( pArg, '=' );
+        pName  = pEqual ? pArg : "JFTR_CONFS";
+        nName  = pEqual ? (size_t)(pEqual - pArg) : strlen(pName);
+        pValue = pEqual ? pEqual + 1 : pArg;
+        for ( k = 0; k < nSettings; k++ )
+            if ( strlen(Settings[k].pKey + 5) == nName && !strncmp(Settings[k].pKey + 5, pName, nName) ) break;
+        errno = 0;
+        Value = strtol( pValue, &pEnd, 10 );
+        if ( k == nSettings || errno == ERANGE || pEnd == pValue || *pEnd ||
+             Value < 0 || Value > Settings[k].Max ) goto invalid;
+        for ( j = 0; j < Options.nOptions; j++ )
+            if ( pKeys[j] == Settings[k].pKey ) break;
+        if ( j == Options.nOptions ) Options.nOptions++;
+        pKeys[j] = Settings[k].pKey;
+        pValues[j] = pValue;
+    }
+    if ( !Options.nOptions )
+        return Abc_CommandPdr2Run( pAbc, argc, argv, NULL );
+    Gip_OptionsPush( &Options );
+    Ret = Abc_CommandPdr2Run( pAbc, argc, argv, &Options );
+    Gip_OptionsPop( &Options );
+    return Ret;
+invalid:
+    Abc_Print( -1, "Invalid pdr2 -O argument \"%s\". See pdr2 -h for names and ranges.\n", pArg );
+    return 1;
+}
+
+#undef ABC_PDR2_NUM_SWITCHES
 
 /**Function*************************************************************
 
@@ -4202,7 +4220,7 @@ int Abc_CommandAbc9SuperProve( Abc_Frame_t * pAbc, int argc, char ** argv )
     int c, Result, fUseUfar = 0;
     Cec_ManSuperSetDefaultParams( &Pars );
     Extra_UtilGetoptReset();
-    while ( (c = Extra_UtilGetopt(argc, argv, "PTMEurvsh")) != EOF )
+    while ( (c = Extra_UtilGetopt(argc, argv, "PTMEuirvsh")) != EOF )
     {
         switch ( c )
         {
@@ -4250,6 +4268,7 @@ int Abc_CommandAbc9SuperProve( Abc_Frame_t * pAbc, int argc, char ** argv )
             }
             break;
         case 'u': fUseUfar ^= 1; break;
+        case 'i': Pars.fUseIso ^= 1; break;
         case 'r': Pars.fRewrite ^= 1; break;
         case 'v': Pars.fVerbose ^= 1; break;
         case 's': Pars.fSilent ^= 1; break;
@@ -4296,24 +4315,20 @@ int Abc_CommandAbc9SuperProve( Abc_Frame_t * pAbc, int argc, char ** argv )
     Abc_FrameReplaceCex( pAbc, &pAbc->pGia->pCexSeq );
     return 0;
 usage:
-    Abc_Print( -2, "usage: &super_prove [-PTM <num>] [-E str] [-urvsh]\n" );
+    Abc_Print( -2, "usage: &super_prove [-PTM <num>] [-E str] [-uirvsh]\n" );
     Abc_Print( -2, "\t           native simplify/prove/abstract portfolio\n" );
     Abc_Print( -2, "\t-P <num> : maximum solver workers (1..256) [default = %d]\n", Pars.nProcs );
     Abc_Print( -2, "\t-T <num> : total time limit in seconds [default = %d]\n", Pars.nTimeOut );
     Abc_Print( -2, "\t-M <num> : estimated MiB per BMC lane (0 = unlimited) [default = %d]\n", Pars.nBmcMemory );
     Abc_Print( -2, "\t-E <str> : select one engine experiment [default = auto]\n" );
-    Abc_Print( -2, "\t           pdr2, pdr2-t, fla, int, pdr, pdr-t, pdr-t-or, rar, sim4, kind,\n" );
-    Abc_Print( -2, "\t           scorr3, scorr4, scorr, gla, gla-pdr, gla-pdr-original, abs, drwsat,\n" );
-    Abc_Print( -2, "\t           scnew, pdr-t-scorr, rar-scnew, syn2-scorr, retime-scorr, int-old,\n" );
-    Abc_Print( -2, "\t           ufar (requires -u),\n" );
-    Abc_Print( -2, "\t           pdr2-quick, pdr2-t-quick, pdr2-sim, pdr2-sim-quick,\n" );
-    Abc_Print( -2, "\t           pdr2-temporal, pdr2-startup, gla-temporal, pdr2-rpm,\n" );
-    Abc_Print( -2, "\t           phase-scorr, int-syn2, bdd-simplify, bmc3-classic, bmc3-glucose,\n" );
-    Abc_Print( -2, "\t           bmc3-cadical, bmc3-cadical-glucose (15-second CaDiCaL prefix)\n" );
-    Abc_Print( -2, "\t           aliases: bmc, bmc-g, bmc3, bmc3-g, respectively\n" );
+    Abc_Print( -2, "\t           pdr2, pdr2-t, pdr2-sim, pdr2-quick, pdr2-t-quick, pdr2-scorr, gla-pdr2,\n" );
+    Abc_Print( -2, "\t           bmc3-jump (alias bmc3, K=5, J=6), bmcg-cadical, rar, kind, scorr4, fla,\n" );
+    Abc_Print( -2, "\t           pdr2-rpm, phase-scorr, syn2-scorr, retime-scorr, bdd-simplify,\n" );
+    Abc_Print( -2, "\t           pdr-classic, int (uses &int), ufar (requires -u)\n" );
     Abc_Print( -2, "\t-u       : toggle word-level miter construction and UFAR/PDR2 [default = %s]\n",
         fUseUfar ? "yes" : "no" );
     Abc_Print( -2, "\t           replaces the current AIG with the word-level miter\n" );
+    Abc_Print( -2, "\t-i       : toggle shared sequential property isomorphism [default = %s]\n", Pars.fUseIso ? "yes" : "no" );
     Abc_Print( -2, "\t-r       : toggle balance-free rewriting [default = %s]\n", Pars.fRewrite ? "yes" : "no" );
     Abc_Print( -2, "\t-v       : toggle reporting engine progress [default = %s]\n", Pars.fVerbose ? "yes" : "no" );
     Abc_Print( -2, "\t-s       : toggle silent result reporting [default = %s]\n", Pars.fSilent ? "yes" : "no" );
@@ -4774,8 +4789,10 @@ int Abc_CommandAbc9Bmc3( Abc_Frame_t * pAbc, int argc, char ** argv )
     Bmc_GiaPar_t Pars;
     int c, Result;
     Bmc_GiaSetDefaultParams( &Pars );
+    Pars.fTernaryPrefix = 1;
+    Pars.fWindowProof = 1;
     Extra_UtilGetoptReset();
-    while ( (c = Extra_UtilGetopt(argc, argv, "FTCKMvsh")) != EOF )
+    while ( (c = Extra_UtilGetopt(argc, argv, "FTCKMJaeipwvsh")) != EOF )
     {
         switch ( c )
         {
@@ -4784,6 +4801,7 @@ int Abc_CommandAbc9Bmc3( Abc_Frame_t * pAbc, int argc, char ** argv )
         case 'C':
         case 'K':
         case 'M':
+        case 'J':
         {
             char * pArg, * pEnd;
             long Value;
@@ -4797,18 +4815,24 @@ int Abc_CommandAbc9Bmc3( Abc_Frame_t * pAbc, int argc, char ** argv )
             Value = strtol( pArg, &pEnd, 10 );
             if ( errno || pEnd == pArg || *pEnd || Value < 0 || Value >= INT_MAX ||
                  (c == 'T' && Value > 86400) || (c == 'M' && Value > (1 << 20)) ||
-                 (c == 'K' && (Value < 3 || Value > 8)) )
+                 (c == 'K' && (Value < 3 || Value > 9)) )
             {
                 Abc_Print( -1, "Command line switch \"-%c\" should be followed by an integer in range.\n", c );
                 goto usage;
             }
             if ( c == 'F' ) Pars.nFramesMax = (int)Value;
+            if ( c == 'J' ) Pars.nFramesJump = (int)Value;
             if ( c == 'T' ) Pars.nTimeOut = (int)Value;
             if ( c == 'C' ) Pars.nConfLimit = (int)Value;
             if ( c == 'K' ) Pars.nLutSize = (int)Value;
             if ( c == 'M' ) Pars.nMemoryLimit = (int)Value;
             break;
         }
+        case 'a': Pars.fEarlyActivity ^= 1; break;
+        case 'e': Pars.fTernaryPrefix ^= 1; break;
+        case 'i': Pars.fUseIso ^= 1; break;
+        case 'p': Pars.fPreprocess ^= 1; break;
+        case 'w': Pars.fWindowProof ^= 1; break;
         case 'v': Pars.fVerbose ^= 1; break;
         case 's': Pars.fSilent ^= 1; break;
         default: goto usage;
@@ -4832,13 +4856,26 @@ int Abc_CommandAbc9Bmc3( Abc_Frame_t * pAbc, int argc, char ** argv )
     Abc_FrameReplaceCex( pAbc, &pAbc->pGia->pCexSeq );
     return 0;
 usage:
-    Abc_Print( -2, "usage: &bmc3 [-FTCKM <num>] [-vsh]\n" );
+    Abc_Print( -2, "usage: &bmc3 [-FTCKMJ <num>] [-aeipwvsh]\n" );
     Abc_Print( -2, "\t            incremental GIA bounded model checking using CaDiCaL\n" );
     Abc_Print( -2, "\t-F <num> : maximum frames to check (0 = unlimited) [default = %d]\n", Pars.nFramesMax );
     Abc_Print( -2, "\t-T <num> : wall-clock seconds (0 = unlimited, max 86400) [default = %d]\n", Pars.nTimeOut );
     Abc_Print( -2, "\t-C <num> : conflicts per query (0 = unlimited) [default = %d]\n", Pars.nConfLimit );
-    Abc_Print( -2, "\t-K <num> : CNF cut size (3..8) [default = %d]\n", Pars.nLutSize );
+    Abc_Print( -2, "\t-K <num> : CNF cut size (3..9) [default = %d]\n", Pars.nLutSize );
+    Abc_Print( -2, "\t-J <num> : probe frames this far apart after a hard query (0 = off) [default = %d]\n",
+        Pars.nFramesJump );
+    Abc_Print( -2, "\t           starts at -C or 10000 conflicts; later probes may return a longer witness\n" );
     Abc_Print( -2, "\t-M <num> : estimated memory budget in MiB (0 = unlimited) [default = %d]\n", Pars.nMemoryLimit );
+    Abc_Print( -2, "\t-a       : toggle early activity-based SAT search [default = %s]\n",
+        Pars.fEarlyActivity ? "yes" : "no" );
+    Abc_Print( -2, "\t-e       : toggle event-driven simulation of constant prefixes [default = %s]\n",
+        Pars.fTernaryPrefix ? "yes" : "no" );
+    Abc_Print( -2, "\t-i       : toggle preprocessing isomorphic sequential property cones [default = %s]\n",
+        Pars.fUseIso ? "yes" : "no" );
+    Abc_Print( -2, "\t-p       : toggle register sweeping and balance-free rewriting [default = %s]\n",
+        Pars.fPreprocess ? "yes" : "no" );
+    Abc_Print( -2, "\t-w       : toggle a short arbitrary-state safety check [default = %s]\n",
+        Pars.fWindowProof ? "yes" : "no" );
     Abc_Print( -2, "\t-v       : toggle reporting completed frames [default = %s]\n", Pars.fVerbose ? "yes" : "no" );
     Abc_Print( -2, "\t-s       : toggle suppressing the final result [default = %s]\n", Pars.fSilent ? "yes" : "no" );
     Abc_Print( -2, "\t-h       : print the command usage\n" );
@@ -4848,7 +4885,7 @@ usage:
 
 /**Function*************************************************************
 
-  Synopsis    [Runs incremental BMC with the existing Satoko/Glucose engines.]
+  Synopsis    [Runs incremental BMC with Satoko, Glucose, or CaDiCaL.]
 
   Description []
 
@@ -4861,7 +4898,7 @@ int Abc_CommandAbc9SBmc( Abc_Frame_t * pAbc, int argc, char ** argv )
 {
     extern int Bmcs_ManPerform( Gia_Man_t * pGia, Bmc_AndPar_t * pPars );
     extern int Bmcg_ManPerform( Gia_Man_t * pGia, Bmc_AndPar_t * pPars );
-    Bmc_AndPar_t Pars, * pPars = &Pars; int c;
+    Bmc_AndPar_t Pars, * pPars = &Pars; int c, fCadical = 0;
     memset( pPars, 0, sizeof(Bmc_AndPar_t) );
     pPars->nStart        =    0;  // starting timeframe
     pPars->nFramesMax    =    0;  // maximum number of timeframes
@@ -4885,7 +4922,7 @@ int Abc_CommandAbc9SBmc( Abc_Frame_t * pAbc, int argc, char ** argv )
     pPars->pFuncOnFrameDone = pAbc->pFuncOnFrameDone; // frame done callback
 
     Extra_UtilGetoptReset();
-    while ( ( c = Extra_UtilGetopt( argc, argv, "PCFATgevwh" ) ) != EOF )
+    while ( ( c = Extra_UtilGetopt( argc, argv, "PCFATgcevwh" ) ) != EOF )
     {
         switch ( c )
         {
@@ -4944,6 +4981,9 @@ int Abc_CommandAbc9SBmc( Abc_Frame_t * pAbc, int argc, char ** argv )
             if ( pPars->nTimeOut < 0 )
                 goto usage;
             break;
+        case 'c':
+            fCadical ^= 1;
+            break;
         case 'g':
             pPars->fUseGlucose ^= 1;
             break;
@@ -4972,13 +5012,21 @@ int Abc_CommandAbc9SBmc( Abc_Frame_t * pAbc, int argc, char ** argv )
         Abc_Print( -1, "Abc_CommandAbc9Bmcs(): Currently this command can run at most 4 concurrent solvers.\n" );
         return 0;
     }
-    pAbc->Status  = pPars->fUseGlucose ? Bmcg_ManPerform(pAbc->pGia, pPars) : Bmcs_ManPerform(pAbc->pGia, pPars);
+    if ( fCadical && pPars->nFramesAdd < 1 )
+    {
+        Abc_Print( -1, "Command line switch \"-A\" requires a positive frame count.\n" );
+        goto usage;
+    }
+    if ( fCadical )
+        pAbc->Status = Bmcg_ManPerformCadical( pAbc->pGia, pPars );
+    else
+        pAbc->Status = pPars->fUseGlucose ? Bmcg_ManPerform(pAbc->pGia, pPars) : Bmcs_ManPerform(pAbc->pGia, pPars);
     pAbc->nFrames = pPars->iFrame;
     Abc_FrameReplaceCex( pAbc, &pAbc->pGia->pCexSeq );
     return 0;
 
 usage:
-    Abc_Print( -2, "usage: &bmcs [-PCFAT num] [-gevwh]\n" );
+    Abc_Print( -2, "usage: &bmcs [-PCFAT num] [-gcevwh]\n" );
     Abc_Print( -2, "\t         performs bounded model checking\n" );
     Abc_Print( -2, "\t-P num : the number of parallel solvers [default = %d]\n",              pPars->nProcs );
     Abc_Print( -2, "\t-C num : the SAT solver conflict limit [default = %d]\n",               pPars->nConfLimit );
@@ -4986,6 +5034,7 @@ usage:
     Abc_Print( -2, "\t-A num : the number of additional frames to unroll [default = %d]\n",   pPars->nFramesAdd );
     Abc_Print( -2, "\t-T num : approximate timeout in seconds [default = %d]\n",              pPars->nTimeOut );
     Abc_Print( -2, "\t-g     : toggle using Glucose 3.0 by Gilles Audemard and Laurent Simon [default = %s]\n", pPars->fUseGlucose?  "Glucose" : "Satoko" );
+    Abc_Print( -2, "\t-c     : use CaDiCaL with the -g frame builder (one solver) [default = %s]\n", fCadical?"yes":"no" );
     Abc_Print( -2, "\t-e     : toggle using variable eliminatation [default = %s]\n",         pPars->fUseEliminate?"yes": "no" );
     Abc_Print( -2, "\t-v     : toggle printing verbose information [default = %s]\n",         pPars->fVerbose?     "yes": "no" );
     Abc_Print( -2, "\t-w     : toggle printing information about unfolding [default = %s]\n", pPars->fVeryVerbose? "yes": "no" );

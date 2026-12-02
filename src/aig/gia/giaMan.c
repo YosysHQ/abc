@@ -59,6 +59,7 @@ Gia_Man_t * Gia_ManStart( int nObjsMax )
     Gia_Man_t * p;
     assert( nObjsMax > 0 );
     p = ABC_CALLOC( Gia_Man_t, 1 );
+    p->dSavedArea = -1;
     p->nObjsAlloc = nObjsMax;
     p->pObjs = ABC_CALLOC( Gia_Obj_t, nObjsMax );
     p->pObjs->iDiff0 = p->pObjs->iDiff1 = GIA_NONE;
@@ -591,6 +592,8 @@ void Gia_ManPrintStats( Gia_Man_t * p, Gps_Par_t * pPars )
         Gia_ManPrintMappingStats( p, pPars ? pPars->pDumpFile : NULL );
     else if ( pPars && pPars->pDumpFile )
         Gia_ManLogAigStats( p, pPars->pDumpFile );
+    if ( pPars && !pPars->fSkipMap && Gia_ManHasCellMapping(p) )
+        Gia_ManPrintCellMappingStats( p );
     if ( pPars && pPars->fNpn && Gia_ManHasMapping(p) )
         Gia_ManPrintNpnClasses( p );
     if ( p->vPacking )

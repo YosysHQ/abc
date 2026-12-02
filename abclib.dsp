@@ -1078,6 +1078,10 @@ SOURCE=.\src\base\acb\acbAig.c
 # End Source File
 # Begin Source File
 
+SOURCE=.\src\base\acb\acbEco2.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\src\base\acb\acbFunc.c
 # End Source File
 # Begin Source File
@@ -3868,6 +3872,110 @@ SOURCE=.\src\opt\rwr\rwrTemp.c
 SOURCE=.\src\opt\rwr\rwrUtil.c
 # End Source File
 # End Group
+# Begin Group "pa"
+
+# PROP Default_Filter ""
+# Begin Source File
+
+SOURCE=.\src\opt\pa\pa.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\opt\pa\paAig.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\opt\pa\paCommands.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\opt\pa\paDensity.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\opt\pa\paDensity.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\opt\pa\paEvaluate.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\opt\pa\paInt.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\opt\pa\paMath.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\opt\pa\paPlace.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\opt\pa\paRefactor.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\opt\pa\paResub.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\opt\pa\paRewrite.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\opt\pa\paStrash.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\opt\pa\paWorkspace.h
+# End Source File
+# End Group
+# Begin Group "agr"
+
+# PROP Default_Filter ""
+# Begin Source File
+
+SOURCE=.\src\opt\agr\agr.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\opt\agr\agrBlock.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\opt\agr\agrBroad.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\opt\agr\agrCare.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\opt\agr\agrCommand.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\opt\agr\agrCompact.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\opt\agr\agrGeometryCut.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\opt\agr\agrHistory.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\opt\agr\agrInt.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\opt\agr\agrLibraryData.h
+# End Source File
+# End Group
 # Begin Group "abs2"
 
 # PROP Default_Filter ""
@@ -4712,6 +4820,7 @@ SOURCE=.\src\opt\eslim\utils.hpp
 SOURCE=.\src\opt\eslim\windowMan.hpp
 # End Source File
 # End Group
+
 # Begin Group "eslim2"
 
 # PROP Default_Filter ""
@@ -4726,10 +4835,6 @@ SOURCE=.\src\opt\eslim2\areaEngine.h
 # Begin Source File
 
 SOURCE=.\src\opt\eslim2\cadicalSolver.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\src\opt\eslim2\synthesisSolver.h
 # End Source File
 # Begin Source File
 
@@ -4777,6 +4882,10 @@ SOURCE=.\src\opt\eslim2\eslim2Relation.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\src\opt\eslim2\eslim2RelationSim.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\src\opt\eslim2\relationGeneration.h
 # End Source File
 # Begin Source File
@@ -4786,6 +4895,10 @@ SOURCE=.\src\opt\eslim2\eslim2Synth.cpp
 # Begin Source File
 
 SOURCE=.\src\opt\eslim2\relationSynthesiser.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\opt\eslim2\synthesisSolver.h
 # End Source File
 # Begin Source File
 
@@ -4823,126 +4936,21 @@ SOURCE=.\src\opt\eslim2\windowMan.h
 
 SOURCE=.\src\opt\eslim2\windowManImpl.h
 # End Source File
-# End Group
-
-# Begin Group "eslim3"
-
-# PROP Default_Filter ""
 # Begin Source File
 
-SOURCE=.\src\opt\eslim3\eslim3Area.cpp
+SOURCE=.\src\opt\eslim2\eslim2Rewrite.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\src\opt\eslim3\areaEngine.h
+SOURCE=.\src\opt\eslim2\eslim2LutRewrite.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\src\opt\eslim3\cadicalSolver.h
+SOURCE=.\src\opt\eslim2\eslim2LutSynth.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\src\opt\eslim3\eslim3Checkpoint.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\src\opt\eslim3\checkpoint.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\src\opt\eslim3\eslim3Delay.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\src\opt\eslim3\delayEngine.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\src\opt\eslim3\eSLIM3.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\src\opt\eslim3\eSLIM3.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\src\opt\eslim3\eSLIM3Man.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\src\opt\eslim3\eSLIM3ManImpl.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\src\opt\eslim3\eslim3CirMan.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\src\opt\eslim3\eslim3CirMan.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\src\opt\eslim3\eslim3Relation.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\src\opt\eslim3\relationGeneration.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\src\opt\eslim3\eslim3Synth.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\src\opt\eslim3\relationSynthesiser.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\src\opt\eslim3\synthesisSolver.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\src\opt\eslim3\selectionStrategies.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\src\opt\eslim3\selectionStrategiesImpl.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\src\opt\eslim3\eslim3Subcircuit.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\src\opt\eslim3\subcircuit.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\src\opt\eslim3\synthesisEngines.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\src\opt\eslim3\tabooList.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\src\opt\eslim3\utils.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\src\opt\eslim3\windowMan.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\src\opt\eslim3\windowManImpl.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\src\opt\eslim3\eslim3Rewrite.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\src\opt\eslim3\rewrite.h
+SOURCE=.\src\opt\eslim2\rewrite.h
 # End Source File
 # End Group
 # End Group
@@ -5489,6 +5497,242 @@ SOURCE=.\src\map\emap\emapCore.c
 # Begin Group "misc"
 
 # PROP Default_Filter ""
+# Begin Group "espresso"
+
+# PROP Default_Filter ""
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\cofactor.c
+# ADD CPP /Fo"$(INTDIR)\espresso_cofactor.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\cols.c
+# ADD CPP /Fo"$(INTDIR)\espresso_cols.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\compl.c
+# ADD CPP /Fo"$(INTDIR)\espresso_compl.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\contain.c
+# ADD CPP /Fo"$(INTDIR)\espresso_contain.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\cubehack.c
+# ADD CPP /Fo"$(INTDIR)\espresso_cubehack.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\cubestr.c
+# ADD CPP /Fo"$(INTDIR)\espresso_cubestr.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\cvrin.c
+# ADD CPP /Fo"$(INTDIR)\espresso_cvrin.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\cvrm.c
+# ADD CPP /Fo"$(INTDIR)\espresso_cvrm.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\cvrmisc.c
+# ADD CPP /Fo"$(INTDIR)\espresso_cvrmisc.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\cvrout.c
+# ADD CPP /Fo"$(INTDIR)\espresso_cvrout.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\dominate.c
+# ADD CPP /Fo"$(INTDIR)\espresso_dominate.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\equiv.c
+# ADD CPP /Fo"$(INTDIR)\espresso_equiv.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\espresso.c
+# ADD CPP /Fo"$(INTDIR)\espresso_espresso.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\espresso.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\espressoPort.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\espressoRename.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\essen.c
+# ADD CPP /Fo"$(INTDIR)\espresso_essen.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\exact.c
+# ADD CPP /Fo"$(INTDIR)\espresso_exact.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\expand.c
+# ADD CPP /Fo"$(INTDIR)\espresso_expand.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\gasp.c
+# ADD CPP /Fo"$(INTDIR)\espresso_gasp.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\gimpel.c
+# ADD CPP /Fo"$(INTDIR)\espresso_gimpel.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\globals.c
+# ADD CPP /Fo"$(INTDIR)\espresso_globals.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\hack.c
+# ADD CPP /Fo"$(INTDIR)\espresso_hack.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\indep.c
+# ADD CPP /Fo"$(INTDIR)\espresso_indep.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\irred.c
+# ADD CPP /Fo"$(INTDIR)\espresso_irred.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\main.c
+# ADD CPP /Fo"$(INTDIR)\espresso_main.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\main.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\map.c
+# ADD CPP /Fo"$(INTDIR)\espresso_map.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\matrix.c
+# ADD CPP /Fo"$(INTDIR)\espresso_matrix.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\mincov.c
+# ADD CPP /Fo"$(INTDIR)\espresso_mincov.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\mincov.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\mincov_int.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\opo.c
+# ADD CPP /Fo"$(INTDIR)\espresso_opo.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\pair.c
+# ADD CPP /Fo"$(INTDIR)\espresso_pair.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\part.c
+# ADD CPP /Fo"$(INTDIR)\espresso_part.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\primes.c
+# ADD CPP /Fo"$(INTDIR)\espresso_primes.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\reduce.c
+# ADD CPP /Fo"$(INTDIR)\espresso_reduce.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\rows.c
+# ADD CPP /Fo"$(INTDIR)\espresso_rows.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\set.c
+# ADD CPP /Fo"$(INTDIR)\espresso_set.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\setc.c
+# ADD CPP /Fo"$(INTDIR)\espresso_setc.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\sharp.c
+# ADD CPP /Fo"$(INTDIR)\espresso_sharp.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\sminterf.c
+# ADD CPP /Fo"$(INTDIR)\espresso_sminterf.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\solution.c
+# ADD CPP /Fo"$(INTDIR)\espresso_solution.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\sparse.c
+# ADD CPP /Fo"$(INTDIR)\espresso_sparse.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\sparse.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\sparse_int.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\unate.c
+# ADD CPP /Fo"$(INTDIR)\espresso_unate.obj"
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\espresso\verify.c
+# ADD CPP /Fo"$(INTDIR)\espresso_verify.obj"
+# End Source File
+# End Group
 # Begin Group "extra"
 
 # PROP Default_Filter ""
@@ -5523,6 +5767,10 @@ SOURCE=.\src\misc\extra\extraUtilEnum.c
 # Begin Source File
 
 SOURCE=.\src\misc\extra\extraUtilFile.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\misc\extra\extraUtilFlow.h
 # End Source File
 # Begin Source File
 
@@ -6870,6 +7118,10 @@ SOURCE=.\src\aig\gia\giaLf.c
 # End Source File
 # Begin Source File
 
+SOURCE=.\src\aig\gia\giaLutAbsorb.c
+# End Source File
+# Begin Source File
+
 SOURCE=.\src\aig\gia\giaMan.c
 # End Source File
 # Begin Source File
@@ -6923,6 +7175,30 @@ SOURCE=.\src\aig\gia\giaNewTt2.h
 # Begin Source File
 
 SOURCE=.\src\aig\gia\giaNf.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\aig\gia\giaScmap.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\aig\gia\giaScmapSeed.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\aig\gia\giaScmapRefine.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\aig\gia\giaScmapInt.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\aig\gia\giaScmapQuality.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\aig\gia\giaScmapWindow.c
 # End Source File
 # Begin Source File
 
@@ -7926,6 +8202,10 @@ SOURCE=.\src\proof\imc\imcInt.h
 # End Source File
 # Begin Source File
 
+SOURCE=.\src\proof\imc\imcPdr.c
+# End Source File
+# Begin Source File
+
 SOURCE=.\src\proof\imc\imcPred.c
 # End Source File
 # Begin Source File
@@ -8066,6 +8346,10 @@ SOURCE=.\src\proof\pdr\gipsat\gipDomain.c
 # End Source File
 # Begin Source File
 
+SOURCE=.\src\proof\pdr\gipsat\gipJftr.c
+# End Source File
+# Begin Source File
+
 SOURCE=.\src\proof\pdr\gipsat\gipMain.c
 # End Source File
 # Begin Source File
@@ -8162,6 +8446,10 @@ SOURCE=.\src\proof\pdr2\pdr2Core.c
 # End Source File
 # Begin Source File
 
+SOURCE=.\src\proof\pdr2\pdr2Gla.c
+# End Source File
+# Begin Source File
+
 SOURCE=.\src\proof\pdr2\pdr2Int.h
 # End Source File
 # Begin Source File
@@ -8170,7 +8458,23 @@ SOURCE=.\src\proof\pdr2\pdr2Man.c
 # End Source File
 # Begin Source File
 
+SOURCE=.\src\proof\pdr2\pdr2Mutex.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\proof\pdr2\pdr2Policy.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\proof\pdr2\pdr2Proj.c
+# End Source File
+# Begin Source File
+
 SOURCE=.\src\proof\pdr2\pdr2Sat.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\proof\pdr2\pdr2Tail.c
 # End Source File
 # End Group
 # Begin Group "ssw"
@@ -8393,6 +8697,102 @@ SOURCE=.\src\proof\ssc\sscUtil.c
 
 # PROP Default_Filter ""
 # End Group
+# Begin Group "acec2"
+
+# PROP Default_Filter ""
+# Begin Source File
+
+SOURCE=.\src\proof\acec2\acec2.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\proof\acec2\acec2Int.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\proof\acec2\acec2Cut.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\proof\acec2\acec2Util.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\proof\acec2\acec2Tree.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\proof\acec2\acec2Expr.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\proof\acec2\acec2Record.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\proof\acec2\acec2Gap.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\proof\acec2\acec2Region.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\proof\acec2\acec2Counter.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\proof\acec2\acec2Parity.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\proof\acec2\acec2Masked.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\proof\acec2\acec2Norm.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\proof\acec2\acec2Match.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\proof\acec2\acec2Truth.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\proof\acec2\acec2Word.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\proof\acec2\acec2Cert.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\proof\acec2\acec2Alias.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\proof\acec2\acec2Template.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\proof\acec2\acec2Bdd.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\proof\acec2\acec2Complete.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\proof\acec2\acec2Poly.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\proof\acec2\acec2Cec.c
+# End Source File
+# End Group
 # Begin Group "acec"
 
 # PROP Default_Filter ""
@@ -8423,6 +8823,18 @@ SOURCE=.\src\proof\acec\acecCore.c
 # Begin Source File
 
 SOURCE=.\src\proof\acec\acecCover.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\proof\acec\acecMulCut.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\proof\acec\acecMulMatch.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\proof\acec\acecMulWeight.cpp
 # End Source File
 # Begin Source File
 
