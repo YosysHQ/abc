@@ -338,6 +338,10 @@ SOURCE=.\src\base\abci\abcCut.c
 # End Source File
 # Begin Source File
 
+SOURCE=.\src\base\abci\abcDaomap.c
+# End Source File
+# Begin Source File
+
 SOURCE=.\src\base\abci\abcDar.c
 # End Source File
 # Begin Source File
@@ -383,6 +387,10 @@ SOURCE=.\src\base\abci\abcExtract.c
 # Begin Source File
 
 SOURCE=.\src\base\abci\abcLutAbsorb.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\base\abci\abcLutResyn.c
 # End Source File
 # Begin Source File
 
@@ -1246,6 +1254,10 @@ SOURCE=.\src\base\sn\snBlast.h
 # End Source File
 # Begin Source File
 
+SOURCE=.\src\base\sn\snBlast2.h
+# End Source File
+# Begin Source File
+
 SOURCE=.\src\base\sn\snBoundary.h
 # End Source File
 # Begin Source File
@@ -1259,6 +1271,10 @@ SOURCE=.\src\base\sn\snClock.h
 # Begin Source File
 
 SOURCE=.\src\base\sn\snCom.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\base\sn\snCom.h
 # End Source File
 # Begin Source File
 
@@ -1291,6 +1307,10 @@ SOURCE=.\src\base\sn\snMapAdd.h
 # Begin Source File
 
 SOURCE=.\src\base\sn\snMapCell.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\base\sn\snWireConst.h
 # End Source File
 # Begin Source File
 
@@ -7159,6 +7179,22 @@ SOURCE=.\src\aig\gia\giaMulFind.c
 # Begin Source File
 
 SOURCE=.\src\aig\gia\giaMuxes.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\aig\gia\giaMap4.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\aig\gia\giaMulBox.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\aig\gia\giaMulBox.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\src\aig\gia\giaMuxPrep.cpp
 # End Source File
 # Begin Source File
 

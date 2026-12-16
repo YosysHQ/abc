@@ -53,6 +53,8 @@ static int Abc_CommandBmc                    ( Abc_Frame_t * pAbc, int argc, cha
 static int Abc_CommandBmc2                   ( Abc_Frame_t * pAbc, int argc, char ** argv );
 static int Abc_CommandBmc3                   ( Abc_Frame_t * pAbc, int argc, char ** argv );
 static int Abc_CommandBmcInter               ( Abc_Frame_t * pAbc, int argc, char ** argv );
+static int Abc_CommandAbc9Int2               ( Abc_Frame_t * pAbc, int argc, char ** argv );
+static int Abc_CommandAbc9Pdr                ( Abc_Frame_t * pAbc, int argc, char ** argv );
 static int Abc_CommandAbc9Int                ( Abc_Frame_t * pAbc, int argc, char ** argv );
 static int Abc_CommandIndcut                 ( Abc_Frame_t * pAbc, int argc, char ** argv );
 static int Abc_CommandInduction              ( Abc_Frame_t * pAbc, int argc, char ** argv );
@@ -139,6 +141,8 @@ void Abc_InitVerify( Abc_Frame_t * pAbc )
     Cmd_CommandAdd( pAbc, "ABC9",         "&bmc",          Abc_CommandAbc9Bmc,          0 );
     Cmd_CommandAdd( pAbc, "ABC9",         "&bmcs",         Abc_CommandAbc9SBmc,         0 );
     Cmd_CommandAdd( pAbc, "ABC9",         "&bmc3",         Abc_CommandAbc9Bmc3,         0 );
+    Cmd_CommandAdd( pAbc, "ABC9",         "&int2",         Abc_CommandAbc9Int2,         0 );
+    Cmd_CommandAdd( pAbc, "ABC9",         "&pdr",          Abc_CommandAbc9Pdr,          0 );
     Cmd_CommandAdd( pAbc, "ABC9",         "&int",          Abc_CommandAbc9Int,          0 );
     Cmd_CommandAdd( pAbc, "ABC9",         "&chainbmc",     Abc_CommandAbc9ChainBmc,     0 );
     Cmd_CommandAdd( pAbc, "ABC9",         "&bcore",        Abc_CommandAbc9BCore,        0 );
@@ -1931,6 +1935,138 @@ usage:
     Abc_Print( -2, "\t-d     : toggle dropping (replacing by 0) SAT outputs (with -k is used) [default = %s]\n", pPars->fDropSatOuts? "yes": "no" );
     Abc_Print( -2, "\t-v     : toggle verbose output [default = %s]\n", pPars->fVerbose? "yes": "no" );
     Abc_Print( -2, "\t-h     : print the command usage\n");
+    return 1;
+}
+
+/**Function*************************************************************
+
+  Synopsis    [Checks a safety property on the current GIA using a PDR schedule.]
+
+  Description []
+
+  SideEffects [Updates the verification status, frame count and counterexample.]
+
+  SeeAlso     [Abc_CommandPdr2]
+
+***********************************************************************/
+static int Abc_CommandAbc9Pdr( Abc_Frame_t * pAbc, int argc, char ** argv )
+{
+    Gia_Man_t * pGia = pAbc->pGia;
+    Pdr2_Par_t Pars;
+    abctime clk;
+    int c;
+    Pdr2_ManSetDefaultParams( &Pars );
+    Pars.iSchedule = PDR2_SCHED_AMPDR;
+    Extra_UtilGetoptReset();
+    while ( (c = Extra_UtilGetopt(argc, argv, "Tvh")) != EOF )
+        switch ( c )
+        {
+        case 'T':
+        {
+            char * pEnd;
+            long Value;
+            if ( globalUtilOptind >= argc ) goto usage;
+            errno = 0;
+            Value = strtol( argv[globalUtilOptind], &pEnd, 10 );
+            if ( errno == ERANGE || pEnd == argv[globalUtilOptind] || *pEnd || Value < 0 || Value > INT_MAX )
+                goto usage;
+            globalUtilOptind++;
+            Pars.nTimeOut = (int)Value;
+            break;
+        }
+        case 'v': Pars.fVerbose ^= 1; break;
+        default: goto usage;
+        }
+    if ( globalUtilOptind != argc ) goto usage;
+    if ( !pGia || Gia_ManPoNum(pGia) != 1 || pGia->nConstrs || !Gia_ManRegNum(pGia) )
+    {
+        Abc_Print( -1, "&pdr requires a sequential AIG with one property and folded constraints.\n" );
+        return 1;
+    }
+    if ( Gia_ManHasChoices(pGia) || Gia_ManMuxNum(pGia) || Gia_ManXorNum(pGia) || Gia_ManBufNum(pGia) || pGia->pManTime )
+    {
+        Abc_Print( -1, "&pdr requires a plain AIG without choices, MUXes, XORs, buffers or boxes.\n" );
+        return 1;
+    }
+    clk = Abc_Clock();
+    if ( Pars.nTimeOut )
+        Pars.timePolicyStop = clk + (abctime)Pars.nTimeOut * CLOCKS_PER_SEC;
+    pAbc->Status = Pdr2_ManSolveGia( pGia, &Pars );
+    pAbc->nFrames = Pars.iFrame;
+    if ( pAbc->Status == 0 )
+        Abc_Print( 1, "Output 0 was asserted in frame %d.  ", pAbc->nFrames );
+    else
+        Abc_Print( 1, "%s", pAbc->Status == 1 ? "Property proved.  " : "Property UNDECIDED.  " );
+    ABC_PRT( "Time", Abc_Clock() - clk );
+    Abc_FrameReplaceCex( pAbc, &pGia->pCexSeq );
+    return 0;
+usage:
+    Abc_Print( -2, "usage: &pdr [-T <num>] [-vh]\n" );
+    Abc_Print( -2, "\t           checks one safety property using PDR on the current GIA\n" );
+    Abc_Print( -2, "\t           may also use simulation, state enumeration, and interpolation\n" );
+    Abc_Print( -2, "\t-T <num> : time limit in seconds (0 = unlimited) [default = 0]\n" );
+    Abc_Print( -2, "\t-v       : toggle verbose printout [default = no]\n" );
+    Abc_Print( -2, "\t-h       : print the command usage\n" );
+    return 1;
+}
+
+/**Function*************************************************************
+
+  Synopsis    [Runs incremental interpolation on the current GIA.]
+
+  Description []
+
+  SideEffects [Updates the verification status, frame count and counterexample.]
+
+  SeeAlso     [Abc_CommandAbc9Int Imc_ManPerform2]
+
+***********************************************************************/
+static int Abc_CommandAbc9Int2( Abc_Frame_t * pAbc, int argc, char ** argv )
+{
+    Imc_Par_t Pars;
+    int c;
+    Imc_ManSetDefaultParams( &Pars );
+    Extra_UtilGetoptReset();
+    while ( (c = Extra_UtilGetopt(argc, argv, "TFcvh")) != EOF )
+        switch ( c )
+        {
+        case 'T':
+        case 'F':
+        {
+            char * pEnd;
+            long Value;
+            if ( globalUtilOptind >= argc ) goto usage;
+            errno = 0;
+            Value = strtol( argv[globalUtilOptind], &pEnd, 10 );
+            if ( errno == ERANGE || pEnd == argv[globalUtilOptind] || *pEnd || Value < 0 || Value > INT_MAX )
+                goto usage;
+            globalUtilOptind++;
+            if ( c == 'T' ) Pars.nTimeOut = (int)Value;
+            else            Pars.nFrameMax = (int)Value;
+            break;
+        }
+        case 'c': Pars.fCheck ^= 1; break;
+        case 'v': Pars.fVerbose ^= 1; break;
+        default: goto usage;
+        }
+    if ( globalUtilOptind != argc ) goto usage;
+    if ( !pAbc->pGia || Gia_ManPoNum(pAbc->pGia) != 1 || pAbc->pGia->nConstrs )
+    {
+        Abc_Print( -1, "&int2 requires an AIG with one property and folded constraints.\n" );
+        return 1;
+    }
+    pAbc->Status = Imc_ManPerform2( pAbc->pGia, &Pars );
+    pAbc->nFrames = Pars.iFrame;
+    Abc_FrameReplaceCex( pAbc, &pAbc->pGia->pCexSeq );
+    return 0;
+usage:
+    Abc_Print( -2, "usage: &int2 [-TF <num>] [-cvh]\n" );
+    Abc_Print( -2, "\t           checks one safety property by incremental interpolation\n" );
+    Abc_Print( -2, "\t-T <num> : time limit in seconds (0 = unlimited) [default = 0]\n" );
+    Abc_Print( -2, "\t-F <num> : maximum suffix depth (0 = unlimited) [default = 0]\n" );
+    Abc_Print( -2, "\t-c       : toggle checking interpolants and the invariant [default = no]\n" );
+    Abc_Print( -2, "\t-v       : toggle verbose printout [default = no]\n" );
+    Abc_Print( -2, "\t-h       : print the command usage\n" );
     return 1;
 }
 
